@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+old_url=$(git remote get-url origin)
+
+if [[ $old_url =~ ^git@bitbucket\.org:(.+)$ ]]; then
+  git remote set-url origin "git@ssh.bitbucket.org:${BASH_REMATCH[1]}"
+  git remote -v
+elif [[ $old_url =~ ^git@ssh\.bitbucket\.org:.+$ ]]; then
+  echo "Origin is already using the new Bitbucket SSH URL."
+else
+  echo "Not an expected Bitbucket SSH URL: $old_url" >&2
+  exit 1
+fi

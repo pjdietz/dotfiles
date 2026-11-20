@@ -56,7 +56,7 @@
     email = pjdietz@gmail.com
     name = PJ Dietz
 
-[url "git@bitbucket.org:"]
+[url "git@ssh.bitbucket.org:"]
     insteadOf = https://bitbucket.org/
 
 [alias]
