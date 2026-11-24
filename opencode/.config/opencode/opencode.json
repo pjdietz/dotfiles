@@ -5,6 +5,8 @@
     { "action": "read", "resource": ".env", "effect": "deny" },
     { "action": "read", "resource": "*/.env", "effect": "deny" },
     { "action": "read", "resource": ".envrc", "effect": "deny" },
-    { "action": "read", "resource": "*/.envrc", "effect": "deny" }
+    { "action": "read", "resource": "*/.envrc", "effect": "deny" },
+    { "action": "shell", "resource": "git commit *", "effect": "ask" },
+    { "action": "shell", "resource": "git add *", "effect": "ask" }
   ]
 }
