@@ -7,3 +7,4 @@ notes
 .tmux
 tmux/.config/tmux/plugins
 .zshrc-secret
+bin/bin/pi
