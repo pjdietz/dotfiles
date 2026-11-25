@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+DEFAULT_PROVIDER="opencode-go"
+DEFAULT_MODEL="claude-haiku-5-5"
+# View models: pi --list-models opencode-go
+
+cmd_name="${0##*/}"
+env_prefix=$(printf '%s' "$cmd_name" | tr '[:lower:]-' '[:upper:]_')
+provider_var="${env_prefix}_PROVIDER"
+model_var="${env_prefix}_MODEL"
+
+provider="${!provider_var-}"
+model="${!model_var-}"
+provider="${provider:-$DEFAULT_PROVIDER}"
+model="${model:-$DEFAULT_MODEL}"
+no_run=false
+
+usage() {
+  cat <<EOF
+Usage: $cmd_name [options] <request...>
+
+Ask Pi to suggest one shell command for a natural-language request.
+
+Options:
+  -h, --help              Show this help
+  -n, --no-run            Print the suggestion without prompting to run it
+      --provider <name>   Pi provider (default: $DEFAULT_PROVIDER)
+  -m, --model <name>      Pi model (default: $DEFAULT_MODEL)
+
+Environment:
+  $provider_var        Overrides the default provider
+  $model_var           Overrides the default model
+EOF
+}
+
+while (($#)); do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -n|--no-run)
+      no_run=true
+      shift
+      ;;
+    --provider)
+      if (($# < 2)); then
+        printf '%s: missing value for %s\n' "$cmd_name" "$1" >&2
+        exit 1
+      fi
+      provider="$2"
+      shift 2
+      ;;
+    --provider=*)
+      provider="${1#*=}"
+      shift
+      ;;
+    -m|--model)
+      if (($# < 2)); then
+        printf '%s: missing value for %s\n' "$cmd_name" "$1" >&2
+        exit 1
+      fi
+      model="$2"
+      shift 2
+      ;;
+    --model=*)
+      model="${1#*=}"
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      printf '%s: unknown option: %s\n' "$cmd_name" "$1" >&2
+      usage >&2
+      exit 1
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if (($# == 0)); then
+  printf '%s: missing request\n\n' "$cmd_name" >&2
+  usage >&2
+  exit 1
+fi
+
+if [[ -z $provider || -z $model ]]; then
+  printf '%s: provider and model must not be empty\n' "$cmd_name" >&2
+  exit 1
+fi
+
+request="$*"
+
+system_prompt=$(cat <<'EOF'
+You translate natural-language requests into exactly one shell command.
+
+Rules:
+- Return only the command, with no Markdown, code fences, bullets, or explanation.
+- The command must be valid for the user's shell shown in the prompt.
+- Prefer common command-line tools that are already installed on macOS.
+- If several commands are needed, combine them into one command line with pipes, &&, or ;.
+- Never execute the command. Only suggest it.
+- For destructive commands, append a short shell comment warning.
+EOF
+)
+
+user_prompt=$(cat <<EOF
+Current directory: $PWD
+Shell: ${SHELL:-unknown}
+Operating system: $(uname -s)
+Request: $request
+EOF
+)
+
+if ! response=$(pi \
+  --print \
+  --no-session \
+  --provider "$provider" \
+  --model "$model" \
+  --tools read,ls,find,grep \
+  --append-system-prompt "$system_prompt" \
+  -- "$user_prompt" </dev/null); then
+  printf '%s: pi failed to produce a response\n' "$cmd_name" >&2
+  exit 1
+fi
+
+strip_ansi() {
+  if command -v perl >/dev/null 2>&1; then
+    perl -pe 's/\e\[[0-9;?]*[ -\/]*[@-~]//g'
+  else
+    cat
+  fi
+}
+
+normalize_response() {
+  printf '%s\n' "$1" | awk '
+    /^[[:space:]]*```/ {
+      if (in_code) exit
+      in_code = 1
+      next
+    }
+    in_code { print; next }
+    {
+      line = $0
+      sub(/[[:space:]]+$/, "", line)
+      if (line != "") plain = plain (plain == "" ? "" : "\n") line
+    }
+    END {
+      if (!in_code && plain != "") print plain
+    }
+  '
+}
+
+response=$(printf '%s\n' "$response" | strip_ansi)
+command=$(normalize_response "$response")
+command="${command#"${command%%[![:space:]]*}"}"
+command="${command%"${command##*[![:space:]]}"}"
+
+if [[ -z $command ]]; then
+  printf '%s: pi returned an empty response\n' "$cmd_name" >&2
+  exit 1
+fi
+
+printf '\nSuggested command:\n\n'
+while IFS= read -r line; do
+  printf '  \033[1;36m%s\033[0m\n' "$line"
+done <<< "$command"
+printf '\n'
+
+if [[ $no_run == true ]]; then
+  printf 'Command not run (--no-run).\n'
+  exit 0
+fi
+
+if [[ ! -t 0 ]]; then
+  printf 'Command not run (stdin is not a terminal).\n'
+  exit 0
+fi
+
+reply=""
+printf 'Run this command? [y/N] '
+read -r reply || true
+
+case "$reply" in
+  y|Y|yes|YES|Yes)
+    ;;
+  *)
+    printf 'Command not run.\n'
+    exit 0
+    ;;
+esac
+
+shell="${SHELL:-/bin/bash}"
+"$shell" -lc "$command"
