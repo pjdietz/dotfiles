@@ -279,6 +279,7 @@ tmux_wrap_command() {
 }
 
 tmux_wrap_command hunk
+tmux_wrap_command pi
 
 gdf() {
   preview="git diff $@ --color=always -- {-1}"
