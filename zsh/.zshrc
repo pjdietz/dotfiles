@@ -216,7 +216,7 @@ set_aliases()
   alias gpu='git push -u origin HEAD'
   alias gs='git status'
   alias gt="changed-files --untracked"
-  alias h='hunk'
+  alias h='cmdhelp'
   alias hd='hunk diff'
   alias hdc='hunk diff --cached'
   alias ll='ls -l'
