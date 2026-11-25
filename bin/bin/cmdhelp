@@ -16,6 +16,7 @@ model="${!model_var-}"
 provider="${provider:-$DEFAULT_PROVIDER}"
 model="${model:-$DEFAULT_MODEL}"
 no_run=false
+explain=false
 
 usage() {
   cat <<EOF
@@ -26,6 +27,7 @@ Ask Pi to suggest one shell command for a natural-language request.
 Options:
   -h, --help              Show this help
   -n, --no-run            Print the suggestion without prompting to run it
+  -e, --explain           Include a brief explanation of the command
       --provider <name>   Pi provider (default: $DEFAULT_PROVIDER)
   -m, --model <name>      Pi model (default: $DEFAULT_MODEL)
 
@@ -43,6 +45,10 @@ while (($#)); do
       ;;
     -n|--no-run)
       no_run=true
+      shift
+      ;;
+    -e|--explain)
+      explain=true
       shift
       ;;
     --provider)
@@ -101,7 +107,6 @@ system_prompt=$(cat <<'EOF'
 You translate natural-language requests into exactly one shell command.
 
 Rules:
-- Return only the command, with no Markdown, code fences, bullets, or explanation.
 - The command must be valid for the user's shell shown in the prompt.
 - Prefer common command-line tools that are already installed on macOS.
 - If several commands are needed, combine them into one command line with pipes, &&, or ;.
@@ -109,6 +114,28 @@ Rules:
 - For destructive commands, append a short shell comment warning.
 EOF
 )
+
+if [[ $explain == true ]]; then
+  system_prompt+=$'\n\n'
+  system_prompt+=$(cat <<'EOF'
+Return exactly two sections in this format, with no Markdown fences and no text outside them:
+COMMAND:
+<the command>
+EXPLANATION:
+<one or two short sentences explaining what the command does and any important flags>
+
+In the COMMAND section, return only the command. Do not include explanatory comments
+in the command; reserve those for the EXPLANATION section. The only exception is a
+short warning comment for a destructive command.
+EOF
+  )
+else
+  system_prompt+=$'\n\n'
+  system_prompt+=$(cat <<'EOF'
+Return only the command, with no Markdown, code fences, bullets, or explanation.
+EOF
+  )
+fi
 
 user_prompt=$(cat <<EOF
 Current directory: $PWD
@@ -157,10 +184,47 @@ normalize_response() {
   '
 }
 
+trim_text() {
+  local text="$1"
+  text="${text#"${text%%[![:space:]]*}"}"
+  text="${text%"${text##*[![:space:]]}"}"
+  printf '%s' "$text"
+}
+
 response=$(printf '%s\n' "$response" | strip_ansi)
-command=$(normalize_response "$response")
-command="${command#"${command%%[![:space:]]*}"}"
-command="${command%"${command##*[![:space:]]}"}"
+
+if [[ $explain == true ]]; then
+  command=$(printf '%s\n' "$response" | awk '
+    /^[[:space:]]*COMMAND:[[:space:]]*/ {
+      sub(/^[[:space:]]*COMMAND:[[:space:]]*/, "")
+      if ($0 != "") print
+      in_command = 1
+      next
+    }
+    /^[[:space:]]*EXPLANATION:[[:space:]]*/ { exit }
+    in_command { print }
+  ')
+  explanation=$(printf '%s\n' "$response" | awk '
+    /^[[:space:]]*EXPLANATION:[[:space:]]*/ {
+      sub(/^[[:space:]]*EXPLANATION:[[:space:]]*/, "")
+      if ($0 != "") print
+      in_explanation = 1
+      next
+    }
+    in_explanation { print }
+  ')
+
+  if [[ -z $command ]]; then
+    command=$(normalize_response "$response")
+  else
+    command=$(normalize_response "$command")
+  fi
+  explanation=$(trim_text "$explanation")
+else
+  command=$(normalize_response "$response")
+fi
+
+command=$(trim_text "$command")
 
 if [[ -z $command ]]; then
   printf '%s: pi returned an empty response\n' "$cmd_name" >&2
@@ -172,6 +236,14 @@ while IFS= read -r line; do
   printf '  \033[1;36m%s\033[0m\n' "$line"
 done <<< "$command"
 printf '\n'
+
+if [[ $explain == true && -n $explanation ]]; then
+  printf 'Explanation:\n\n'
+  while IFS= read -r line; do
+    printf '  %s\n' "$line"
+  done <<< "$explanation"
+  printf '\n'
+fi
 
 if [[ $no_run == true ]]; then
   printf 'Command not run (--no-run).\n'
