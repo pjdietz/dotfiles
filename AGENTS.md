@@ -4,6 +4,8 @@
 - `stow */` - Symlink all dotfiles; `stow <dir>` for individual packages
 - `task ansible` - Run Ansible playbook to install and configure
 - `task sketchybar-plugins` - Build Go plugins: `go build -o aerospace ./aerospace.go`
+- `task pi:settings:extract` - Snapshot `~/.pi/agent/settings.json` into `pi/.pi/agent/settings.template.json` (drops machine-local keys)
+- `task pi:settings:apply` - Merge the settings template into this machine's pi settings
 
 ## Code Style
 

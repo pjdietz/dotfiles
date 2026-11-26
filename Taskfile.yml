@@ -8,6 +8,26 @@ tasks:
     cmds:
       - ansible-playbook main.yml
 
+  pi:settings:extract:
+    desc: "Snapshot this machine's pi settings into the settings template"
+    cmds:
+      - >-
+        jq -S 'del(.deviceId,.trackingId,.lastChangelogVersion,
+        .extensionChangelogVersions)'
+        "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/settings.json"
+        > pi/.pi/agent/settings.template.json
+
+  pi:settings:apply:
+    desc: "Merge the settings template into this machine's pi settings"
+    cmds:
+      - |
+        settings="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/settings.json"
+        template="pi/.pi/agent/settings.template.json"
+        mkdir -p "${settings%/*}"
+        [ -f "$settings" ] || echo '{}' > "$settings"
+        out=$(jq -S -s '.[0] * .[1]' "$settings" "$template") &&
+          printf '%s\n' "$out" > "$settings"
+
   sketchybar-plugins:
     desc: "Build plugins for Sketchybar"
     dir: ~/.config/sketchybar/plugins

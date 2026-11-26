@@ -1,0 +1,20 @@
+{
+  "defaultModel": "deepseek-v4.1-flash",
+  "defaultProvider": "opencode-go",
+  "editorPaddingX": 1,
+  "extensions": [
+    "~/.local/share/opencode-console/cli/pi-extension.js"
+  ],
+  "hideThinkingBlock": false,
+  "outputPad": 1,
+  "packages": [
+    "npm:catppuccin-pi-theme",
+    "npm:pi-plan",
+    "npm:pi-lens",
+    "npm:@gotgenes/pi-permission-system",
+    "npm:pi-web-access",
+    "npm:pi-open-tui",
+    "npm:pi-subagents"
+  ],
+  "theme": "catppuccin-mocha"
+}
