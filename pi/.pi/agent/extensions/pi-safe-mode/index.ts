@@ -93,13 +93,10 @@ function toggleSafeMode(pi: ExtensionAPI, ctx: ExtensionContext): void {
 	enabled = !enabled;
 	if (enabled) {
 		applySafeTools(pi);
-		ctx.ui.notify(
-			"Safe mode ON — writes and destructive commands are blocked.\nPress Tab, or run /safe, to disable.",
-			"warning",
-		);
+		ctx.ui.notify("Safe mode ON", "info");
 	} else {
 		restoreTools(pi);
-		ctx.ui.notify("Safe mode OFF — writes and destructive commands are allowed again.", "info");
+		ctx.ui.notify("Safe mode OFF", "info");
 	}
 	updateStatus(ctx);
 	persist(pi);
