@@ -13,10 +13,6 @@
       "*": "allow",
       "*.env": "deny",
       "*.envrc": "deny"
-    },
-    "external_directory": {
-      "*": "ask",
-      "/tmp/*": "allow"
     }
   }
 }
