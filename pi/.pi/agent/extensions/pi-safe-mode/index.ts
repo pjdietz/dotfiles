@@ -1,9 +1,6 @@
 // @ts-nocheck -- pi resolves @earendil-works/* through its own runtime aliases;
 // these imports only type-check inside pi's install tree, not in this dotfiles repo.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
-	getAgentDir,
 	type ExtensionAPI,
 	type ExtensionContext,
 	isToolCallEventType,
@@ -13,8 +10,6 @@ import { isReadOnlyCommand } from "./read-only.ts";
 const STATUS_KEY = "safe-mode";
 const STATE_KEY = "safe-mode";
 const SAFE_FLAG = "safe";
-const TOGGLE_BINDING = "pi-safe-mode.toggle";
-const DEFAULT_TOGGLE_KEYS = ["tab", "ctrl+alt+s"];
 
 // Fail closed: only these tools run in safe mode. Anything else is blocked,
 // unless the tool declares annotations.readOnlyHint. Add your own read-only
@@ -44,25 +39,6 @@ const READ_ONLY_TOOLS = new Set([
 
 let enabled = false;
 let toolsBefore: string[] | undefined;
-
-// Pi has no API for extension-defined named keybindings, but its loader keeps
-// unknown ids whose value is a valid key. Read our id from the same file so it
-// is edited like any built-in binding. Missing id -> defaults; [] -> disabled.
-function loadToggleKeys(): string[] {
-	try {
-		const raw = JSON.parse(
-			readFileSync(join(getAgentDir(), "keybindings.json"), "utf8").replace(/^\uFEFF/, ""),
-		) as Record<string, unknown>;
-		const value = raw[TOGGLE_BINDING];
-		if (typeof value === "string" && value.length > 0) return [value];
-		if (Array.isArray(value)) {
-			return value.filter((entry): entry is string => typeof entry === "string" && entry.length > 0);
-		}
-	} catch {
-		// Missing or malformed keybindings.json falls back to the defaults.
-	}
-	return DEFAULT_TOGGLE_KEYS;
-}
 
 function isReadOnlyTool(pi: ExtensionAPI, toolName: string): boolean {
 	if (READ_ONLY_TOOLS.has(toolName)) return true;
@@ -103,7 +79,7 @@ function toggleSafeMode(pi: ExtensionAPI, ctx: ExtensionContext): void {
 }
 
 function blockReason(toolName: string, command?: string): string {
-	const toggleHint = "Ask the user to disable safe mode (Tab, or /safe) to allow it.";
+	const toggleHint = "Ask the user to disable safe mode (/safe) to allow it.";
 	if (toolName === "bash" && command) {
 		return `Safe mode is ON: this command is not on the read-only allowlist, so it was blocked. No changes were made.\nCommand: ${command}\n${toggleHint}`;
 	}
@@ -121,13 +97,6 @@ export default function (pi: ExtensionAPI) {
 		description: "Toggle safe mode (block writes and destructive commands)",
 		handler: async (_args, ctx) => toggleSafeMode(pi, ctx),
 	});
-
-	for (const key of new Set(loadToggleKeys())) {
-		pi.registerShortcut(key, {
-			description: "Toggle safe mode",
-			handler: async (ctx) => toggleSafeMode(pi, ctx),
-		});
-	}
 
 	pi.on("session_start", async (_event, ctx) => {
 		const entries = ctx.sessionManager.getEntries();
@@ -156,7 +125,7 @@ export default function (pi: ExtensionAPI) {
 		const guidelines = event.systemPromptOptions.promptGuidelines;
 		if (guidelines.some((line) => line.includes(marker))) return;
 		guidelines.push(
-			`${marker} do not modify files, install packages, or run destructive shell commands. Only read-only tools and allowlisted read-only bash commands execute; anything else is blocked. If a change is required, explain it and ask the user to disable safe mode (Tab, or /safe).`,
+			`${marker} do not modify files, install packages, or run destructive shell commands. Only read-only tools and allowlisted read-only bash commands execute; anything else is blocked. If a change is required, explain it and ask the user to disable safe mode (/safe).`,
 		);
 	});
 

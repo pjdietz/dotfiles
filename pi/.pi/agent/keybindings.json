@@ -7,6 +7,5 @@
   "tui.editor.historyPrevious": "ctrl+p",
   "tui.editor.historyNext": "ctrl+n",
   "tui.select.up": ["up", "ctrl+p"],
-  "tui.select.down": ["down", "ctrl+n"],
-  "pi-safe-mode.toggle": ["ctrl+alt+p"]
+  "tui.select.down": ["down", "ctrl+n"]
 }
