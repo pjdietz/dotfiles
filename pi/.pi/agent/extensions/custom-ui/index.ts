@@ -2,8 +2,9 @@
 // these imports only type-check inside pi's install tree, not in this dotfiles repo.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ExtensionAPI, getAgentDir, ToolExecutionComponent, UserMessageComponent } from "@earendil-works/pi-coding-agent";
+import { CompactionSummaryMessageComponent, type ExtensionAPI, getAgentDir, ToolExecutionComponent, UserMessageComponent } from "@earendil-works/pi-coding-agent";
 import { HStack, TuiAltScreen, TuiMainScreen } from "@earendil-works/pi-tui";
+import { type FooterStyle, isFooterStyle, registerFooter } from "./footer.ts";
 import { preparePromptPanel } from "./prompt-panel.ts";
 
 const DEFAULT_PAD = 5;
@@ -27,6 +28,7 @@ const STATE_KEY = Symbol.for("pi-content-padding/state");
 const PATCHED_KEY = Symbol.for("pi-content-padding/patched");
 const TOOL_BOX_PATCHED_KEY = Symbol.for("custom-ui/tool-box-padding/patched");
 const USER_BOX_PATCHED_KEY = Symbol.for("custom-ui/user-box-padding/patched");
+const COMPACTION_BOX_PATCHED_KEY = Symbol.for("custom-ui/compaction-box-padding/patched");
 
 const state = (globalThis[STATE_KEY] ??= { pad: DEFAULT_PAD, boxPad: DEFAULT_BOX_PAD });
 const getPromptTheme = () => state.getPromptTheme?.();
@@ -36,7 +38,7 @@ function isPadding(value: unknown, min: number, max: number): value is number {
 }
 
 function loadConfig() {
-	const config = { gutterPadding: DEFAULT_PAD, boxPadding: DEFAULT_BOX_PAD, promptStyle: "default" };
+	const config = { gutterPadding: DEFAULT_PAD, boxPadding: DEFAULT_BOX_PAD, promptStyle: "default", footerStyle: "default" as FooterStyle };
 	const warnings: string[] = [];
 	try {
 		const raw: unknown = JSON.parse(readFileSync(join(getAgentDir(), CONFIG_FILE), "utf8"));
@@ -52,6 +54,10 @@ function loadConfig() {
 		if ("promptStyle" in raw) {
 			if (raw.promptStyle === "panel" || raw.promptStyle === "default") config.promptStyle = raw.promptStyle;
 			else warnings.push(`${CONFIG_FILE}: promptStyle must be "panel" or "default".`);
+		}
+		if ("footerStyle" in raw) {
+			if (isFooterStyle(raw.footerStyle)) config.footerStyle = raw.footerStyle;
+			else warnings.push(`${CONFIG_FILE}: footerStyle must be "compact", "hidden", or "default".`);
 		}
 	} catch (error) {
 		if (error.code !== "ENOENT") warnings.push(`Could not load ${CONFIG_FILE}: ${error.message}`);
@@ -182,6 +188,25 @@ function patchBoxPadding(
 	return true;
 }
 
+function patchCompactionBoxPadding(): boolean {
+	const proto = CompactionSummaryMessageComponent?.prototype;
+	if (proto?.[COMPACTION_BOX_PATCHED_KEY]) return true;
+	const updateDisplay = proto?.updateDisplay;
+	const setOutputPad = proto?.setOutputPad;
+	if (typeof updateDisplay !== "function" || typeof setOutputPad !== "function") return false;
+
+	// The constructor sets Box padding directly; settings changes use setOutputPad.
+	proto.updateDisplay = function () {
+		if (this.paddingX === 1) this.setOutputPad(1);
+		return updateDisplay.call(this);
+	};
+	proto.setOutputPad = function (padding: number) {
+		return setOutputPad.call(this, padding === 1 ? state.boxPad : padding);
+	};
+	proto[COMPACTION_BOX_PATCHED_KEY] = true;
+	return true;
+}
+
 export default function (pi: ExtensionAPI) {
 	const config = loadConfig();
 	state.pad = readEnvPad(config.gutterPadding);
@@ -198,6 +223,7 @@ export default function (pi: ExtensionAPI) {
 	const patchedRegular = patchMainScreen();
 	const patchedToolBoxes = patchBoxPadding(ToolExecutionComponent, "updateDisplay", TOOL_BOX_PATCHED_KEY);
 	const patchedUserBoxes = patchBoxPadding(UserMessageComponent, "rebuild", USER_BOX_PATCHED_KEY);
+	const patchedCompactionBoxes = patchCompactionBoxPadding();
 
 	pi.on("session_start", async (_event, ctx) => {
 		const flagged = pi.getFlag(FLAG);
@@ -216,12 +242,15 @@ export default function (pi: ExtensionAPI) {
 			for (const warning of config.warnings) ui.notify(`custom-ui: ${warning}`, "warning");
 			if (!patchedToolBoxes) ui.notify("custom-ui: could not increase tool box padding", "warning");
 			if (!patchedUserBoxes) ui.notify("custom-ui: could not increase sent prompt padding", "warning");
+			if (!patchedCompactionBoxes) ui.notify("custom-ui: could not increase compaction box padding", "warning");
 		}
 	});
 
 	pi.on("session_shutdown", () => {
 		state.getPromptTheme = undefined;
 	});
+
+	registerFooter(pi, config.footerStyle);
 
 	pi.registerCommand("padding", {
 		description: "Show or set horizontal content padding (columns)",

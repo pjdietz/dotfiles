@@ -1,5 +1,6 @@
 {
   "gutterPadding": 5,
   "boxPadding": 3,
-  "promptStyle": "panel"
+  "promptStyle": "panel",
+  "footerStyle": "compact"
 }

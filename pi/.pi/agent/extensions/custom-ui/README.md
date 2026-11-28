@@ -25,7 +25,8 @@ and run `/reload`. The dotfiles config is:
 {
   "gutterPadding": 5,
   "boxPadding": 3,
-  "promptStyle": "panel"
+  "promptStyle": "panel",
+  "footerStyle": "compact"
 }
 ```
 
@@ -33,21 +34,27 @@ and run `/reload`. The dotfiles config is:
   terminals to leave at least 40 columns for content when possible. Override it
   with `pi --padding 16`, `PI_CONTENT_PADDING=16 pi`, or `/padding 16` for the
   current session. `/padding` shows the setting; `/padding off` disables it.
-- `boxPadding` (1–3) is the background-colored inset on each side of tool output
-  and sent prompts. It does not change the boxes’ outer width. Pi’s **Output
-  padding** must be `1`; setting it to `0` disables the inset.
-  `PI_TOOL_BOX_PADDING` remains a launch-time override for both kinds of box.
+- `boxPadding` (1–3) is the background-colored inset on each side of tool output,
+  sent prompts, and compaction summaries. It does not change the boxes’ outer
+  width. Pi’s **Output padding** must be `1`; setting it to `0` disables the
+  inset. `PI_TOOL_BOX_PADDING` remains a launch-time override for these boxes.
 - `promptStyle: "panel"` gives the input composer a themed background and a
   left accent bar instead of horizontal rules. It keeps the existing editor,
   including `pi-vim` when active. Use `"default"` to restore Pi’s original style.
+- `footerStyle: "compact"` shows one status line after a blank row. It displays
+  the project and branch, model and thinking level, context used (e.g.
+  `21.4K (2%)`), and extension statuses as space allows. Use `/footer` to toggle
+  visibility for the current session, `"hidden"` to start hidden, or
+  `"default"` to use Pi’s stock footer.
 
 Without a config file, the defaults are 5 for outer gutters, 2 for boxes, and
-Pi’s original prompt style.
+Pi’s original prompt and footer styles.
 
 ## How it works
 
 The outer gutters are handled at the frame level in both TUI modes.
-Box padding is applied separately while Pi builds tool rows and sent prompts.
+Box padding is applied separately while Pi builds tool rows, sent prompts, and
+compaction summaries.
 
 - **Fullscreen** (`TuiAltScreen`): `doRender` is wrapped. For the duration of a
   frame the layout root is replaced by an `HStack` of `[pad][root][pad]`, then
@@ -69,8 +76,9 @@ terminal resizes are followed without rebuilding anything.
   the text behind them. Fixing that means patching the overlay compositor too.
 - **Relies on internal APIs** (`TuiAltScreen.doRender`, `TuiMainScreen.render`,
   `layoutRoot`, `ToolExecutionComponent.updateDisplay`, and
-  `UserMessageComponent.rebuild`, and the editor’s rendered row count). A Pi
-  update can break these hooks.
+  `UserMessageComponent.rebuild`, `CompactionSummaryMessageComponent`’s padding
+  and display hooks, and the editor’s rendered row count). A Pi update can break
+  these hooks.
 - **Inline images** keep working (the escape sequence is merely shifted) but an
   image wider than the content column can be cropped by the frame width.
 - Selection copy includes the leading gutter spaces in fullscreen selection
