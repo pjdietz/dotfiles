@@ -18,30 +18,31 @@ in a centred column instead of spanning a maximised window.
 
 ## Configure
 
-| How | Example |
-| --- | --- |
-| Default | 5 columns per side |
-| CLI flag | `pi --padding 16` |
-| Env | `PI_CONTENT_PADDING=16 pi` |
-| At runtime | `/padding 16`, `/padding`, `/padding off` |
+Edit `~/.pi/agent/custom-ui.json` (or `custom-ui.json` in your Pi agent directory)
+and run `/reload`. The dotfiles config is:
 
-Padding shrinks before the content column does: it is capped so at least
-`MIN_CONTENT_COLUMNS` (40) columns stay usable. With the default, each side
-gets 5 columns at widths of 50 or more, 2 at 44, and 0 at 40 or less.
+```json
+{
+  "gutterPadding": 5,
+  "boxPadding": 3
+}
+```
 
-### Tool output boxes
+- `gutterPadding` (0–40) is the outer gutter on each side. It shrinks on narrow
+  terminals to leave at least 40 columns for content when possible. Override it
+  with `pi --padding 16`, `PI_CONTENT_PADDING=16 pi`, or `/padding 16` for the
+  current session. `/padding` shows the setting; `/padding off` disables it.
+- `boxPadding` (1–3) is the background-colored inset on each side of tool output
+  and sent prompts. It does not change the boxes’ outer width. Pi’s **Output
+  padding** must be `1`; setting it to `0` disables the inset.
+  `PI_TOOL_BOX_PADDING` remains a launch-time override for both kinds of box.
 
-With Pi’s **Output padding** set to `1`, tool output boxes use 2 colored
-columns of padding per side without changing their outer width. Use
-`PI_TOOL_BOX_PADDING=3 pi` for 3 columns per side, or `PI_TOOL_BOX_PADDING=1 pi`
-for Pi’s standard inset. Setting **Output padding** to `0` still disables the
-inset. This does not change the outer gutters or padding for ordinary chat
-messages.
+Without a config file, the defaults are 5 for outer gutters and 2 for boxes.
 
 ## How it works
 
 The outer gutters are handled at the frame level in both TUI modes.
-Tool box padding is applied separately while Pi builds each tool row.
+Box padding is applied separately while Pi builds tool rows and sent prompts.
 
 - **Fullscreen** (`TuiAltScreen`): `doRender` is wrapped. For the duration of a
   frame the layout root is replaced by an `HStack` of `[pad][root][pad]`, then
@@ -62,9 +63,8 @@ terminal resizes are followed without rebuilding anything.
   autocomplete) are composited at full terminal width, so they can look wider than
   the text behind them. Fixing that means patching the overlay compositor too.
 - **Relies on internal APIs** (`TuiAltScreen.doRender`, `TuiMainScreen.render`,
-  `layoutRoot`, `ToolExecutionComponent.updateDisplay`, the
-  `@earendil-works/pi-tui/layout-node` protocol). A Pi update can break it; the failure mode is "no padding" or a crash in the render
-  loop, both visible immediately.
+  `layoutRoot`, `ToolExecutionComponent.updateDisplay`, and
+  `UserMessageComponent.rebuild`). A Pi update can break these hooks.
 - **Inline images** keep working (the escape sequence is merely shifted) but an
   image wider than the content column can be cropped by the frame width.
 - Selection copy includes the leading gutter spaces in fullscreen selection

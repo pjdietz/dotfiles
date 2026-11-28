@@ -1,6 +1,8 @@
 // @ts-nocheck -- pi resolves @earendil-works/* through its own runtime aliases;
 // these imports only type-check inside pi's install tree, not in this dotfiles repo.
-import { type ExtensionAPI, ToolExecutionComponent } from "@earendil-works/pi-coding-agent";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type ExtensionAPI, getAgentDir, ToolExecutionComponent, UserMessageComponent } from "@earendil-works/pi-coding-agent";
 import { HStack, TuiAltScreen, TuiMainScreen } from "@earendil-works/pi-tui";
 
 const DEFAULT_PAD = 5;
@@ -9,7 +11,9 @@ const MIN_CONTENT_COLUMNS = 40;
 const MAX_PAD = 40;
 const ENV_VAR = "PI_CONTENT_PADDING";
 const FLAG = "padding";
-const DEFAULT_TOOL_BOX_PAD = 2;
+const CONFIG_FILE = "custom-ui.json";
+const DEFAULT_BOX_PAD = 2;
+const MAX_BOX_PAD = 3;
 const TOOL_BOX_PAD_ENV = "PI_TOOL_BOX_PADDING";
 
 const OSC133_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
@@ -21,14 +25,39 @@ const OSC133_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
 const STATE_KEY = Symbol.for("pi-content-padding/state");
 const PATCHED_KEY = Symbol.for("pi-content-padding/patched");
 const TOOL_BOX_PATCHED_KEY = Symbol.for("custom-ui/tool-box-padding/patched");
+const USER_BOX_PATCHED_KEY = Symbol.for("custom-ui/user-box-padding/patched");
 
-const state = (globalThis[STATE_KEY] ??= { pad: readEnvPad() });
+const state = (globalThis[STATE_KEY] ??= { pad: DEFAULT_PAD, boxPad: DEFAULT_BOX_PAD });
 
-function readEnvPad(): number {
+function isPadding(value: unknown, min: number, max: number): value is number {
+	return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function loadConfig() {
+	const config = { gutterPadding: DEFAULT_PAD, boxPadding: DEFAULT_BOX_PAD };
+	const warnings: string[] = [];
+	try {
+		const raw: unknown = JSON.parse(readFileSync(join(getAgentDir(), CONFIG_FILE), "utf8"));
+		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+			throw new Error("expected a JSON object");
+		}
+		for (const [key, min, max] of [["gutterPadding", 0, MAX_PAD], ["boxPadding", 1, MAX_BOX_PAD]] as const) {
+			if (!(key in raw)) continue;
+			const value = (raw as Record<string, unknown>)[key];
+			if (isPadding(value, min, max)) config[key] = value;
+			else warnings.push(`${CONFIG_FILE}: ${key} must be an integer from ${min} to ${max}.`);
+		}
+	} catch (error) {
+		if (error.code !== "ENOENT") warnings.push(`Could not load ${CONFIG_FILE}: ${error.message}`);
+	}
+	return { ...config, warnings };
+}
+
+function readEnvPad(fallback: number): number {
 	const raw = process.env[ENV_VAR];
-	if (!raw) return DEFAULT_PAD;
+	if (!raw) return fallback;
 	const value = Number(raw);
-	if (!Number.isFinite(value) || value < 0) return DEFAULT_PAD;
+	if (!Number.isFinite(value) || value < 0) return fallback;
 	return Math.min(MAX_PAD, Math.floor(value));
 }
 
@@ -120,42 +149,46 @@ function patchMainScreen(): boolean {
 	return true;
 }
 
-function patchToolBoxPadding(): boolean {
-	const proto = ToolExecutionComponent?.prototype;
-	const original = proto?.updateDisplay;
+function patchBoxPadding(
+	component: typeof ToolExecutionComponent | typeof UserMessageComponent,
+	method: "updateDisplay" | "rebuild",
+	patchedKey: symbol,
+): boolean {
+	const proto = component?.prototype;
+	const original = proto?.[method];
 	if (typeof original !== "function") return false;
-	if (proto[TOOL_BOX_PATCHED_KEY]) return true;
+	if (proto[patchedKey]) return true;
 
-	const configured = Number(process.env[TOOL_BOX_PAD_ENV]);
-	const padding = Number.isInteger(configured) && configured >= 1 && configured <= 3
-		? configured
-		: DEFAULT_TOOL_BOX_PAD;
-
-	// Keep Pi's 0/1 setting intact. Only tool builders see the larger value,
-	// including self-framed tools such as edit that read it from context.
-	proto.updateDisplay = function () {
+	// Keep Pi's 0/1 setting intact. Only the box builder sees the larger value.
+	proto[method] = function () {
 		const originalPad = this.outputPad;
 		if (originalPad !== 1) return original.call(this);
-		this.outputPad = padding;
+		this.outputPad = state.boxPad;
 		try {
 			return original.call(this);
 		} finally {
 			this.outputPad = originalPad;
 		}
 	};
-	proto[TOOL_BOX_PATCHED_KEY] = true;
+	proto[patchedKey] = true;
 	return true;
 }
 
 export default function (pi: ExtensionAPI) {
+	const config = loadConfig();
+	state.pad = readEnvPad(config.gutterPadding);
+	const envBoxPad = Number(process.env[TOOL_BOX_PAD_ENV]);
+	state.boxPad = isPadding(envBoxPad, 1, MAX_BOX_PAD) ? envBoxPad : config.boxPadding;
+
 	pi.registerFlag(FLAG, {
-		description: `Horizontal content padding in columns (default ${DEFAULT_PAD})`,
+		description: `Horizontal content padding in columns (default ${state.pad})`,
 		type: "string",
 	});
 
 	const patchedFullscreen = patchAltScreen();
 	const patchedRegular = patchMainScreen();
-	const patchedToolBoxes = patchToolBoxPadding();
+	const patchedToolBoxes = patchBoxPadding(ToolExecutionComponent, "updateDisplay", TOOL_BOX_PATCHED_KEY);
+	const patchedUserBoxes = patchBoxPadding(UserMessageComponent, "rebuild", USER_BOX_PATCHED_KEY);
 
 	pi.on("session_start", async (_event, ctx) => {
 		const flagged = pi.getFlag(FLAG);
@@ -167,8 +200,10 @@ export default function (pi: ExtensionAPI) {
 		if (!patchedFullscreen && !patchedRegular) {
 			ctx.ui.notify("custom-ui: could not hook the TUI renderer", "error");
 		}
-		if (!patchedToolBoxes && ctx.mode === "tui") {
-			ctx.ui.notify("custom-ui: could not increase tool box padding", "warning");
+		if (ctx.mode === "tui") {
+			for (const warning of config.warnings) ctx.ui.notify(`custom-ui: ${warning}`, "warning");
+			if (!patchedToolBoxes) ctx.ui.notify("custom-ui: could not increase tool box padding", "warning");
+			if (!patchedUserBoxes) ctx.ui.notify("custom-ui: could not increase sent prompt padding", "warning");
 		}
 	});
 
