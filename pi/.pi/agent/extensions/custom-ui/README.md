@@ -24,7 +24,8 @@ and run `/reload`. The dotfiles config is:
 ```json
 {
   "gutterPadding": 5,
-  "boxPadding": 3
+  "boxPadding": 3,
+  "promptStyle": "panel"
 }
 ```
 
@@ -36,8 +37,12 @@ and run `/reload`. The dotfiles config is:
   and sent prompts. It does not change the boxes’ outer width. Pi’s **Output
   padding** must be `1`; setting it to `0` disables the inset.
   `PI_TOOL_BOX_PADDING` remains a launch-time override for both kinds of box.
+- `promptStyle: "panel"` gives the input composer a themed background and a
+  left accent bar instead of horizontal rules. It keeps the existing editor,
+  including `pi-vim` when active. Use `"default"` to restore Pi’s original style.
 
-Without a config file, the defaults are 5 for outer gutters and 2 for boxes.
+Without a config file, the defaults are 5 for outer gutters, 2 for boxes, and
+Pi’s original prompt style.
 
 ## How it works
 
@@ -64,7 +69,8 @@ terminal resizes are followed without rebuilding anything.
   the text behind them. Fixing that means patching the overlay compositor too.
 - **Relies on internal APIs** (`TuiAltScreen.doRender`, `TuiMainScreen.render`,
   `layoutRoot`, `ToolExecutionComponent.updateDisplay`, and
-  `UserMessageComponent.rebuild`). A Pi update can break these hooks.
+  `UserMessageComponent.rebuild`, and the editor’s rendered row count). A Pi
+  update can break these hooks.
 - **Inline images** keep working (the escape sequence is merely shifted) but an
   image wider than the content column can be cropped by the frame width.
 - Selection copy includes the leading gutter spaces in fullscreen selection

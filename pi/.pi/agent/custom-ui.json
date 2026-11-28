@@ -1,4 +1,5 @@
 {
   "gutterPadding": 5,
-  "boxPadding": 3
+  "boxPadding": 3,
+  "promptStyle": "panel"
 }

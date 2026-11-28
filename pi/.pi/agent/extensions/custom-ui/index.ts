@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ExtensionAPI, getAgentDir, ToolExecutionComponent, UserMessageComponent } from "@earendil-works/pi-coding-agent";
 import { HStack, TuiAltScreen, TuiMainScreen } from "@earendil-works/pi-tui";
+import { preparePromptPanel } from "./prompt-panel.ts";
 
 const DEFAULT_PAD = 5;
 // Never squeeze the content column below this; padding shrinks first.
@@ -28,13 +29,14 @@ const TOOL_BOX_PATCHED_KEY = Symbol.for("custom-ui/tool-box-padding/patched");
 const USER_BOX_PATCHED_KEY = Symbol.for("custom-ui/user-box-padding/patched");
 
 const state = (globalThis[STATE_KEY] ??= { pad: DEFAULT_PAD, boxPad: DEFAULT_BOX_PAD });
+const getPromptTheme = () => state.getPromptTheme?.();
 
 function isPadding(value: unknown, min: number, max: number): value is number {
 	return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 }
 
 function loadConfig() {
-	const config = { gutterPadding: DEFAULT_PAD, boxPadding: DEFAULT_BOX_PAD };
+	const config = { gutterPadding: DEFAULT_PAD, boxPadding: DEFAULT_BOX_PAD, promptStyle: "default" };
 	const warnings: string[] = [];
 	try {
 		const raw: unknown = JSON.parse(readFileSync(join(getAgentDir(), CONFIG_FILE), "utf8"));
@@ -46,6 +48,10 @@ function loadConfig() {
 			const value = (raw as Record<string, unknown>)[key];
 			if (isPadding(value, min, max)) config[key] = value;
 			else warnings.push(`${CONFIG_FILE}: ${key} must be an integer from ${min} to ${max}.`);
+		}
+		if ("promptStyle" in raw) {
+			if (raw.promptStyle === "panel" || raw.promptStyle === "default") config.promptStyle = raw.promptStyle;
+			else warnings.push(`${CONFIG_FILE}: promptStyle must be "panel" or "default".`);
 		}
 	} catch (error) {
 		if (error.code !== "ENOENT") warnings.push(`Could not load ${CONFIG_FILE}: ${error.message}`);
@@ -111,6 +117,7 @@ function patchAltScreen(): boolean {
 	if (proto[PATCHED_KEY]) return true;
 
 	proto.doRender = function () {
+		if (state.getPromptTheme) preparePromptPanel(this.children, getPromptTheme);
 		const inner = this.layoutRoot;
 		if (!inner) return original.call(this);
 
@@ -138,6 +145,7 @@ function patchMainScreen(): boolean {
 	if (proto[PATCHED_KEY]) return true;
 
 	proto.render = function (width: number) {
+		if (state.getPromptTheme) preparePromptPanel(this.children, getPromptTheme);
 		const pad = padFor(width);
 		if (pad === 0) return original.call(this, width);
 
@@ -179,6 +187,7 @@ export default function (pi: ExtensionAPI) {
 	state.pad = readEnvPad(config.gutterPadding);
 	const envBoxPad = Number(process.env[TOOL_BOX_PAD_ENV]);
 	state.boxPad = isPadding(envBoxPad, 1, MAX_BOX_PAD) ? envBoxPad : config.boxPadding;
+	state.getPromptTheme = undefined;
 
 	pi.registerFlag(FLAG, {
 		description: `Horizontal content padding in columns (default ${state.pad})`,
@@ -201,10 +210,17 @@ export default function (pi: ExtensionAPI) {
 			ctx.ui.notify("custom-ui: could not hook the TUI renderer", "error");
 		}
 		if (ctx.mode === "tui") {
-			for (const warning of config.warnings) ctx.ui.notify(`custom-ui: ${warning}`, "warning");
-			if (!patchedToolBoxes) ctx.ui.notify("custom-ui: could not increase tool box padding", "warning");
-			if (!patchedUserBoxes) ctx.ui.notify("custom-ui: could not increase sent prompt padding", "warning");
+			const ui = ctx.ui;
+			// Read the live theme without retaining the session-bound context.
+			if (config.promptStyle === "panel") state.getPromptTheme = () => ui.theme;
+			for (const warning of config.warnings) ui.notify(`custom-ui: ${warning}`, "warning");
+			if (!patchedToolBoxes) ui.notify("custom-ui: could not increase tool box padding", "warning");
+			if (!patchedUserBoxes) ui.notify("custom-ui: could not increase sent prompt padding", "warning");
 		}
+	});
+
+	pi.on("session_shutdown", () => {
+		state.getPromptTheme = undefined;
 	});
 
 	pi.registerCommand("padding", {
