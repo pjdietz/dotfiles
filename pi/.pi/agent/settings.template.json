@@ -6,7 +6,7 @@
     "~/.local/share/opencode-console/cli/pi-extension.js"
   ],
   "hideThinkingBlock": false,
-  "outputPad": 0,
+  "outputPad": 1,
   "packages": [
     "npm:catppuccin-pi-theme",
     "npm:pi-lens",

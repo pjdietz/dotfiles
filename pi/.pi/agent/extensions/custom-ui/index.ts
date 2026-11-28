@@ -1,6 +1,6 @@
 // @ts-nocheck -- pi resolves @earendil-works/* through its own runtime aliases;
 // these imports only type-check inside pi's install tree, not in this dotfiles repo.
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, ToolExecutionComponent } from "@earendil-works/pi-coding-agent";
 import { HStack, TuiAltScreen, TuiMainScreen } from "@earendil-works/pi-tui";
 
 const DEFAULT_PAD = 5;
@@ -9,6 +9,8 @@ const MIN_CONTENT_COLUMNS = 40;
 const MAX_PAD = 40;
 const ENV_VAR = "PI_CONTENT_PADDING";
 const FLAG = "padding";
+const DEFAULT_TOOL_BOX_PAD = 2;
+const TOOL_BOX_PAD_ENV = "PI_TOOL_BOX_PADDING";
 
 const OSC133_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
 
@@ -18,6 +20,7 @@ const OSC133_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
 // so a session that loaded the extension before the rename can still reload.
 const STATE_KEY = Symbol.for("pi-content-padding/state");
 const PATCHED_KEY = Symbol.for("pi-content-padding/patched");
+const TOOL_BOX_PATCHED_KEY = Symbol.for("custom-ui/tool-box-padding/patched");
 
 const state = (globalThis[STATE_KEY] ??= { pad: readEnvPad() });
 
@@ -117,6 +120,33 @@ function patchMainScreen(): boolean {
 	return true;
 }
 
+function patchToolBoxPadding(): boolean {
+	const proto = ToolExecutionComponent?.prototype;
+	const original = proto?.updateDisplay;
+	if (typeof original !== "function") return false;
+	if (proto[TOOL_BOX_PATCHED_KEY]) return true;
+
+	const configured = Number(process.env[TOOL_BOX_PAD_ENV]);
+	const padding = Number.isInteger(configured) && configured >= 1 && configured <= 3
+		? configured
+		: DEFAULT_TOOL_BOX_PAD;
+
+	// Keep Pi's 0/1 setting intact. Only tool builders see the larger value,
+	// including self-framed tools such as edit that read it from context.
+	proto.updateDisplay = function () {
+		const originalPad = this.outputPad;
+		if (originalPad !== 1) return original.call(this);
+		this.outputPad = padding;
+		try {
+			return original.call(this);
+		} finally {
+			this.outputPad = originalPad;
+		}
+	};
+	proto[TOOL_BOX_PATCHED_KEY] = true;
+	return true;
+}
+
 export default function (pi: ExtensionAPI) {
 	pi.registerFlag(FLAG, {
 		description: `Horizontal content padding in columns (default ${DEFAULT_PAD})`,
@@ -125,6 +155,7 @@ export default function (pi: ExtensionAPI) {
 
 	const patchedFullscreen = patchAltScreen();
 	const patchedRegular = patchMainScreen();
+	const patchedToolBoxes = patchToolBoxPadding();
 
 	pi.on("session_start", async (_event, ctx) => {
 		const flagged = pi.getFlag(FLAG);
@@ -135,6 +166,9 @@ export default function (pi: ExtensionAPI) {
 
 		if (!patchedFullscreen && !patchedRegular) {
 			ctx.ui.notify("custom-ui: could not hook the TUI renderer", "error");
+		}
+		if (!patchedToolBoxes && ctx.mode === "tui") {
+			ctx.ui.notify("custom-ui: could not increase tool box padding", "warning");
 		}
 	});
 

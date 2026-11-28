@@ -29,10 +29,19 @@ Padding shrinks before the content column does: it is capped so at least
 `MIN_CONTENT_COLUMNS` (40) columns stay usable. With the default, each side
 gets 5 columns at widths of 50 or more, 2 at 44, and 0 at 40 or less.
 
+### Tool output boxes
+
+With Pi’s **Output padding** set to `1`, tool output boxes use 2 colored
+columns of padding per side without changing their outer width. Use
+`PI_TOOL_BOX_PADDING=3 pi` for 3 columns per side, or `PI_TOOL_BOX_PADDING=1 pi`
+for Pi’s standard inset. Setting **Output padding** to `0` still disables the
+inset. This does not change the outer gutters or padding for ordinary chat
+messages.
+
 ## How it works
 
-Both TUI modes are handled at the frame level, which is the only place that
-covers every component (header, transcript, widgets, editor, footer, borders).
+The outer gutters are handled at the frame level in both TUI modes.
+Tool box padding is applied separately while Pi builds each tool row.
 
 - **Fullscreen** (`TuiAltScreen`): `doRender` is wrapped. For the duration of a
   frame the layout root is replaced by an `HStack` of `[pad][root][pad]`, then
@@ -53,8 +62,8 @@ terminal resizes are followed without rebuilding anything.
   autocomplete) are composited at full terminal width, so they can look wider than
   the text behind them. Fixing that means patching the overlay compositor too.
 - **Relies on internal APIs** (`TuiAltScreen.doRender`, `TuiMainScreen.render`,
-  `layoutRoot`, the `@earendil-works/pi-tui/layout-node` protocol). A pi-tui
-  release can break it; the failure mode is "no padding" or a crash in the render
+  `layoutRoot`, `ToolExecutionComponent.updateDisplay`, the
+  `@earendil-works/pi-tui/layout-node` protocol). A Pi update can break it; the failure mode is "no padding" or a crash in the render
   loop, both visible immediately.
 - **Inline images** keep working (the escape sequence is merely shifted) but an
   image wider than the content column can be cropped by the frame width.
