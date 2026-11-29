@@ -1,6 +1,6 @@
 # custom-ui
 
-Horizontal gutters for Pi's whole UI, a poor man's "no neck pain".
+Custom UI tweaks to make Pi look the way I like.
 
 Pi always renders to the full terminal width. This extension insets every frame
 by N columns on both sides, so the transcript, editor, footer, and borders sit
@@ -8,12 +8,12 @@ in a centred column instead of spanning a maximised window.
 
 ```text
 ┌─────────────────────── terminal ───────────────────────┐
-│          ┌───────── pi content ─────────┐              │
-│          │ > prompt                       │              │
-│          │ assistant text, tool output    │              │
-│          │ ─────────────────────────────  │              │
-│          └────────────────────────────────┘              │
-└─────────────────────────────────────────────────────────┘
+│            ┌───────── pi content ─────────┐            │
+│            │ > prompt                     │            │
+│            │ assistant text, tool output  │            │
+│            │ ──────────────────────────── │            │
+│            └──────────────────────────────┘            │
+└────────────────────────────────────────────────────────┘
 ```
 
 ## Configure

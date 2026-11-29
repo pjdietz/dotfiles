@@ -46,7 +46,8 @@ function compactFooter(ctx: ExtensionContext, data: ReadonlyFooterDataProvider) 
 			.filter(Boolean);
 		const branch = data.getGitBranch();
 		const leftRoom = Math.max(0, width - rightWidth - GAP);
-		const withBranch = [project, branch, ...statuses].filter(Boolean).join(SEPARATOR);
+		const location = branch ? `${project}  ${branch}` : project;
+		const withBranch = [location, ...statuses].join(SEPARATOR);
 		const left = visibleWidth(withBranch) <= leftRoom
 			? withBranch
 			: truncateToWidth([project, ...statuses].join(SEPARATOR), leftRoom, "…");
