@@ -1,11 +1,11 @@
 {
-  "defaultModel": "deepseek-v4.1-flash",
-  "defaultProvider": "opencode-go",
+  "defaultModel": "gpt-6.2-sol",
+  "defaultProvider": "openai",
   "editorPaddingX": 0,
   "extensions": [
     "~/.local/share/opencode-console/cli/pi-extension.js"
   ],
-  "hideThinkingBlock": false,
+  "hideThinkingBlock": true,
   "outputPad": 1,
   "packages": [
     "npm:catppuccin-pi-theme",
@@ -15,7 +15,20 @@
     "npm:pi-open-tui",
     "npm:pi-subagents",
     "npm:pi-vim",
-    "npm:pi-fff"
+    "npm:@jangmanj/pi-picks",
+    "npm:pi-fzfp"
   ],
+  "pi-picks": {
+    "favorites": [
+      "openai/gpt-6.2-sol",
+      "openai/gpt-6-luna",
+      "openai/gpt-6.1-terra",
+      "opencode-go/glm-5.3-flash",
+      "opencode-go/glm-5.3",
+      "opencode-go/kimi-k3.1-pro",
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/claude-haiku-5-5"
+    ]
+  },
   "theme": "catppuccin-mocha"
 }
