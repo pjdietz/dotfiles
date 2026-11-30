@@ -1,3 +1,6 @@
 {
-  "/safe": ["ctrl+alt+p"]
+  "/safe": ["ctrl+alt+s"],
+  "/models": ["ctrl+alt+m"],
+  "/models-next-favorite": "ctrl+alt+n",
+  "/models-prev-favorite": "ctrl+alt+p"
 }
