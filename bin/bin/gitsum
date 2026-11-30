@@ -1,0 +1,64 @@
+#!/bin/bash
+
+set -o pipefail
+
+usage() {
+    printf '%s\n' 'Usage: gitsum [branch | -h | --help]
+
+Summarize added and deleted lines. By default, count unstaged edits and
+non-ignored untracked files.
+
+  branch          Add the committed changes from branch to HEAD to the totals.
+  -h, --help      Show this help message.
+
+Staged edits and binary files do not contribute to the line totals.'
+}
+
+git_numstat() {
+    git diff --no-color --no-ext-diff --numstat "$@"
+}
+
+branch_numstat() {
+    local base
+    base=$(git rev-parse --verify --end-of-options "$1^{commit}") || return $?
+    git_numstat "$base" HEAD -- || return $?
+    unstaged_numstat
+}
+
+unstaged_numstat() {
+    local path status
+    git_numstat -- || return $?
+    git ls-files --others --exclude-standard -z -- :/ |
+        while IFS= read -r -d '' path; do
+            [[ -f $path || -L $path ]] || continue
+            git_numstat --no-index -- /dev/null "./$path" || {
+                status=$?
+                # --no-index returns 1 when it finds differences.
+                (( status == 1 )) || return "$status"
+            }
+        done
+}
+
+if (( $# > 1 )); then
+    usage >&2
+    exit 2
+fi
+
+case ${1-} in
+    -h|--help) usage; exit 0 ;;
+    ''|-u|--unstaged) numstat_command=(unstaged_numstat) ;;
+    -*) printf 'gitsum: unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *) numstat_command=(branch_numstat "$1") ;;
+esac
+
+counts=$("${numstat_command[@]}" | awk '
+    $1 ~ /^[0-9]+$/ { added += $1 }
+    $2 ~ /^[0-9]+$/ { deleted += $2 }
+    END { printf "+%d -%d\n", added, deleted }
+') || exit $?
+
+if [[ -t 1 ]]; then
+    printf '\033[32m%s\033[0m \033[31m%s\033[0m\n' "${counts%% *}" "${counts#* }"
+else
+    printf '%s\n' "$counts"
+fi
