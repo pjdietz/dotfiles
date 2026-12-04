@@ -4,12 +4,16 @@ theme = "custom"
 
 line_numbers = true
 menu_bar = false
-mode = "unified"
+mode = "split"
 wrap_lines = false
 hunk_headers = true
 agent_notes = false
 copy_decorations = false
 cursor_line = "row"
+
+[keybindings]
+"hunk.review.nextFile" = [".", "J"]
+"hunk.review.previousFile" = [",", "K"]
 
 [custom_theme]
 base = "catppuccin-mocha"
