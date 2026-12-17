@@ -3,7 +3,7 @@ name: git-reviewer
 description: Context-free review of a git diff range against a chosen base ref; intent comes from the author's stated goal and the commit history, never from the parent conversation
 advertise: true
 tools: read, grep, find, ls, bash
-model: inherit
+model: opencode-go/deepseek-v4-pro
 thinking: high
 systemPromptMode: replace
 inheritProjectContext: true

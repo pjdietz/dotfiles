@@ -1,6 +1,6 @@
 {
-  "defaultModel": "gpt-6.2-sol",
-  "defaultProvider": "openai",
+  "defaultModel": "Qwen3.8-27B-oQ4e-mtp",
+  "defaultProvider": "omlx",
   "editorPaddingX": 0,
   "extensions": [
     "~/.local/share/opencode-console/cli/pi-extension.js"
@@ -12,23 +12,32 @@
     "npm:pi-lens",
     "npm:@gotgenes/pi-permission-system",
     "npm:pi-web-access",
-    "npm:pi-open-tui",
     "npm:pi-subagents",
     "npm:pi-vim",
     "npm:@jangmanj/pi-picks",
-    "npm:pi-fzfp"
+    "npm:pi-fzfp",
+    "npm:@rolemodel/pi-omlx"
   ],
   "pi-picks": {
     "favorites": [
-      "openai/gpt-6.2-sol",
-      "openai/gpt-6-luna",
-      "openai/gpt-6.1-terra",
-      "opencode-go/glm-5.3-flash",
       "opencode-go/glm-5.3",
-      "opencode-go/kimi-k3.1-pro",
+      "opencode-go/glm-5.3-flash",
+      "opencode-go/glm-5.4",
       "opencode-go/deepseek-v4.1-flash",
-      "opencode-go/claude-haiku-5-5"
+      "opencode-go/deepseek-v4-pro",
+      "opencode-go/claude-haiku-5-5",
+      "openai/gpt-6.2-sol",
+      "omlx/Qwen3.8-27B-oQ4e-mtp"
     ]
   },
-  "theme": "catppuccin-mocha"
+  "radiusIntroShown": true,
+  "subagents": {
+    "agentOverrides": {
+      "reviewer": {
+        "model": "opencode-go/deepseek-v4.1-flash"
+      }
+    }
+  },
+  "theme": "catppuccin-mocha",
+  "tuiMode": "fullscreen"
 }
