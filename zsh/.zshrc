@@ -319,6 +319,18 @@ gawp() {
   gaw -p "$@"
 }
 
+hs() {
+  if (( $# )); then
+    hunk show "$@"
+    return
+  fi
+  local selected
+  selected=$(git log --oneline -n 10 |
+    fzf --preview='git show --stat --color=always {1}') || return
+  [[ -n "$selected" ]] || return
+  hunk show "${selected%% *}"
+}
+
 db() {
   mysql --defaults-file="~/.mysql/${1}.cnf" -A
 }
