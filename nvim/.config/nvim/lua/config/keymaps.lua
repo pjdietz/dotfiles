@@ -52,12 +52,12 @@ end, { desc = "Toggle line [n]umbers" })
 
 -- Toggle rulers
 local function toggle_column_guides()
-  local default = { 80, 100 }
-  local current = vim.inspect(vim.opt.colorcolumn:get())
-  if current == "{}" then
+  local default = "80,100"
+  local current = vim.opt.colorcolumn:get()
+  if #current == 0 then
     vim.opt.colorcolumn = default
   else
-    vim.opt.colorcolumn = {}
+    vim.opt.colorcolumn = ""
   end
 end
 vim.keymap.set("n", "<Leader>tc", toggle_column_guides, { desc = "[T]oggle [C]olumn guides" })

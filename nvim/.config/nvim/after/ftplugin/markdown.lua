@@ -1,3 +1,3 @@
 vim.wo.wrap = true
 vim.wo.linebreak = true
-vim.opt.colorcolumn = {}
+vim.opt_local.colorcolumn = ""

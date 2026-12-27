@@ -17,6 +17,6 @@ end
 vim.api.nvim_create_autocmd("BufWritePost", {
    desc = "Run php-cs-fixer after saving",
    callback = fix_cs_cmd,
-   buffer = 0,
+   buf = 0,
    group = group
 })

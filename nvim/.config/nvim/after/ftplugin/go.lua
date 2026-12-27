@@ -12,5 +12,5 @@ vim.api.nvim_buf_create_user_command(
 vim.keymap.set("n", "<Leader>gc", ":GoConstructor<CR>", {
   desc = "[G]o [C]onstructor",
   silent = true,
-  buffer = 0,
+  buf = 0,
 })
