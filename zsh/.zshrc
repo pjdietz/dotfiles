@@ -97,7 +97,7 @@ set_prompt()
   PROMPT=${PROMPT}' %F{blue}󰁕%f '
 
   # If kube-ps1 is installed, add it to the prompt.
-  KUBE_PS1_PATH="$(brew --prefix kube-ps1)/share/kube-ps1.sh"
+  KUBE_PS1_PATH="$(command -v brew &> /dev/null && brew --prefix kube-ps1)/share/kube-ps1.sh"
   if [[ -f "${KUBE_PS1_PATH}" ]]; then
     source "${KUBE_PS1_PATH}"
     RPROMPT='$(kube_ps1)'$RPROMPT
@@ -355,3 +355,6 @@ if command -v atuin &> /dev/null; then
   [[ -f "$HOME/.atuin/bin/env" ]] && source "$HOME/.atuin/bin/env"
   eval "$(atuin init zsh --disable-up-arrow)"
 fi
+
+# Added by the Hunk installer (https://hunk.dev)
+export PATH='/home/pjdietz/.hunk/bin':"$PATH"
