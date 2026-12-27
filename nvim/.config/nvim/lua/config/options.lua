@@ -47,7 +47,7 @@ local options = {
   },
 
   -- Presentation
-  colorcolumn = { 80, 100 },
+  colorcolumn = "80,100",
   laststatus = 3,
   cmdheight = 0,
   completeopt = { "menuone", "noselect" }, -- mostly just for cmp
