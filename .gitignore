@@ -8,3 +8,4 @@ notes
 tmux/.config/tmux/plugins
 .zshrc-secret
 bin/bin/pi
+logs/
